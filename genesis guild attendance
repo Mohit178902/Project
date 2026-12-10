@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Squad Attendance</title>
+<meta name="claude:search" content="Attendance tracker for an esports team. Admins mark each player Present, Excused absence or Unexcused absence for practice sessions that are auto-created for the next 6 months. Includes roster with Discord handles, attendance stats and a copy-to-Discord summary. Similar to a team roll call sheet or scrim attendance board.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f4f5fb;--card:#fff;--ink:#1c1e2b;--mut:#6b6f85;--line:#e2e4f0;--acc:#5865f2;--acc-ink:#fff;
+--p:#1f9d55;--pb:#dff5e8;--e:#b7791f;--eb:#fdf0d2;--u:#d03a3a;--ub:#fde0e0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#12131c;--card:#1b1d2b;--ink:#eceef9;--mut:#9a9eb8;--line:#2b2e42;--acc:#7983f5;--acc-ink:#10111a;--p:#4cd08a;--pb:#173a29;--e:#e8b44f;--eb:#3d3115;--u:#f07272;--ub:#44201f}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#12131c;--card:#1b1d2b;--ink:#eceef9;--mut:#9a9eb8;--line:#2b2e42;--acc:#7983f5;--acc-ink:#10111a;--p:#4cd08a;--pb:#173a29;--e:#e8b44f;--eb:#3d3115;--u:#f07272;--ub:#44201f}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:16px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between;margin-bottom:12px}
+h1{font-size:22px;margin:0}h1 span{color:var(--acc)}
+.badge{font-size:12px;padding:3px 9px;border-radius:99px;background:var(--line);color:var(--mut)}
+.badge.adm{background:var(--acc);color:var(--acc-ink)}
+nav{display:flex;gap:6px;margin-bottom:14px;overflow-x:auto}
+nav button,.btn{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;white-space:nowrap}
+nav button.on,.btn.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.btn.sm{padding:4px 10px;font-size:13px}.btn.dng{color:var(--u)}
+.btn:disabled{opacity:.5;cursor:default}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.grid{display:grid;grid-template-columns:270px 1fr;gap:14px;align-items:start}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.list{max-height:520px;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+.si{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;cursor:pointer;background:var(--card);text-align:left;font:inherit;color:var(--ink)}
+.si.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.si:disabled{opacity:.5;cursor:default}
+.si small{color:var(--mut);display:block}.si.cx{opacity:.55;text-decoration:line-through}
+.row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.who b{display:block}.who small{color:var(--mut)}
+.sts{display:flex;gap:5px}
+.st{font:inherit;font-size:13px;padding:5px 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--mut);cursor:pointer}
+.st:disabled{cursor:default}
+.st.p.on{background:var(--pb);color:var(--p);border-color:var(--p)}
+.st.e.on{background:var(--eb);color:var(--e);border-color:var(--e)}
+.st.u.on{background:var(--ub);color:var(--u);border-color:var(--u)}
+.sum{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.chip{padding:3px 10px;border-radius:99px;font-size:13px}
+.chip.p{background:var(--pb);color:var(--p)}.chip.e{background:var(--eb);color:var(--e)}.chip.u{background:var(--ub);color:var(--u)}.chip.n{background:var(--line);color:var(--mut)}
+input,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+textarea{width:100%;min-height:130px;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.frm{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.days{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.days label{display:flex;gap:5px;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:8px}
+.tbl{width:100%;border-collapse:collapse}.tbl th,.tbl td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:center}
+.tbl th:first-child,.tbl td:first-child{text-align:left}.tbl th{color:var(--mut);font-weight:600;font-size:13px}
+.bar{height:6px;border-radius:9px;background:var(--line);overflow:hidden;min-width:60px}.bar i{display:block;height:100%;background:var(--p)}
+.btn.big{padding:14px 20px;font-size:17px;width:100%}
+.ro .st:not(.on){display:none}
+.ro .sts:not(:has(.on))::after{content:"Not marked";color:var(--mut);font-size:13px}
+h3{margin:18px 0 8px}
+.mut{color:var(--mut)}.tabs{display:flex;gap:6px;margin-bottom:8px}
+.ovf{overflow-x:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>🎮 Squad <span>Attendance</span></h1>
+  <span id="role" class="badge">…</span>
+</header>
+<nav id="nav"></nav>
+<div id="app"><div class="card mut">Loading…</div></div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const parse=s=>{const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
+const fmtD=s=>parse(s).toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short",year:"numeric"});
+const DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const ST={P:"Present",E:"Excused",U:"Unexcused"};
+let db=null,isAdmin=false,roster=[],sessions=[],config=null;
+let loaded={r:false,s:false,c:false,l:false},uid=null,links={},slinks={},myStaff=null,ci={},staff=[],myId=null,showLogin=false,fresh=false,topped=false,failed=false;
+let tab="home",view="upcoming",sel=null,busy="",summary=null;
+const today=()=>ymd(new Date());
+const byName=(a,b)=>(a.name||"").localeCompare(b.name||"");
+
+(async()=>{
+  try{
+    const user=await claude.use("user");
+    isAdmin=(await user?.canEdit())??false;uid=user?await user.id():null;
+    db=await claude.use("db");
+  }catch(e){}
+  setTimeout(()=>{if(db&&!(loaded.r&&loaded.s&&loaded.c&&loaded.l)){failed=true;render()}},10000);
+  render();
+  if(!db)return;
+  db.collection("roster").onSnapshot(sn=>{roster=sn.docs.map(d=>({id:d.id,...d.data()})).sort(byName);loaded.r=true;render()},()=>{failed=true;render()});
+  db.collection("sessions").onSnapshot(sn=>{
+    sessions=sn.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+    loaded.s=true;if(!sn.metadata.fromCache)fresh=true;render();topUp();
+  },()=>{failed=true;render()});
+  db.doc("config/schedule").onSnapshot(sn=>{config=sn.exists?sn.data():null;loaded.c=true;render();topUp()},()=>{failed=true;render()});
+  db.collection("links").onSnapshot(sn=>{links={};slinks={};sn.docs.forEach(d=>{const x=d.data();if(x.memberId)links[d.id]=x.memberId;if(x.staffId)slinks[d.id]=x.staffId});const was=myId,wasS=myStaff;myId=uid?(links[uid]||null):null;myStaff=uid?(slinks[uid]||null):null;if((myId&&!was)||(myStaff&&!wasS)){tab="home";showLogin=false}loaded.l=true;render()},()=>{failed=true;render()});
+  db.collection("checkins").onSnapshot(sn=>{ci={};sn.docs.forEach(d=>{ci[d.id]=d.data()});render()},()=>{});
+  db.collection("staff").onSnapshot(sn=>{staff=sn.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
+})();
+
+async function topUp(){
+  if(topped||!isAdmin||!fresh||!loaded.c||!config)return;
+  topped=true;await generate();
+}
+async function generate(){
+  if(!config||!db)return;
+  const have=new Set(sessions.map(s=>s.id));
+  const start=new Date();start.setHours(0,0,0,0);
+  const end=new Date(start.getFullYear(),start.getMonth()+6,start.getDate());
+  const todo=[];
+  for(let d=new Date(start);d<=end;d.setDate(d.getDate()+1)){
+    const id=ymd(d);
+    if(config.days.includes(d.getDay())&&!have.has(id))todo.push(id);
+  }
+  if(!todo.length)return;
+  busy="Creating "+todo.length+" sessions…";render();
+  try{
+    for(const id of todo){
+      await db.collection("sessions").doc(id).set({date:id,time:config.time,title:config.title,cancelled:false,att:{}});
+    }
+  }catch(e){busy="Could not save sessions. Please try again.";render();return}
+  busy="";render();
+}
+async function saveSession(s,patch){
+  const {id,...rest}=s;const next={...rest,...patch};
+  Object.assign(s,patch);render();
+  try{await db.collection("sessions").doc(id).set(next)}catch(e){busy="Save failed. Please try again.";render()}
+}
+function counts(s){
+  const c={P:0,E:0,U:0,N:0};
+  roster.forEach(m=>{const v=eff(s,m.id);c[v||"N"]++});return c;
+}
+function summaryText(s){
+  const g={P:[],E:[],U:[],N:[]};
+  roster.forEach(m=>{const v=eff(s,m.id)||"N";g[v].push(m.discord?"@"+m.discord.replace(/^@/,""):m.name)});
+  const line=(ic,l,a)=>ic+" "+l+" ("+a.length+"): "+(a.join(", ")||"–");
+  return "**"+s.title+" · "+fmtD(s.date)+", "+s.time+"**\n"+line("✅","Present",g.P)+"\n"+line("🟡","Excused",g.E)+"\n"+line("❌","Unexcused",g.U)+(g.N.length?"\n"+line("⏳","Not marked",g.N):"");
+}
+
+function render(){
+  const me=roster.find(m=>m.id===myId),coach=staff.find(x=>x.id===myStaff);$("#role").textContent=!db?"Signed out":isAdmin?(me?"Admin · "+me.name:coach?"Coach "+coach.name:"Admin"):me?me.name:coach?"Coach "+coach.name:"Not signed in";
+  $("#role").className="badge"+(isAdmin?" adm":"");
+  const app=$("#app");
+  if(!db){app.innerHTML='<div class="card">Sign in to claude.ai to view and manage attendance.</div>';return}
+  if(failed&&!(loaded.r&&loaded.s&&loaded.c&&loaded.l)){app.innerHTML='<div class="card">Could not load data. Please reopen the page.</div>';return}
+  if(!(loaded.r&&loaded.s&&loaded.c&&loaded.l)){app.innerHTML='<div class="card mut">Loading…</div>';return}
+  if(showLogin||(!isAdmin&&!me&&!coach)){$("#nav").innerHTML="";app.innerHTML=vLogin();return}
+  if(tab==="home")tab=isAdmin?"admin":me?"me":"sessions";if(tab==="me"&&!me)tab="sessions";if((tab==="admin"||tab==="settings")&&!isAdmin)tab="sessions";app.className=isAdmin?"":"ro";
+  const tabs=isAdmin?[...(me?[["me","Home"]]:[]),["admin","Roll call"],["sessions","Sessions"],["stats","Stats"],["settings","Settings"]]:[...(me?[["me","Home"]]:[]),["sessions","Sessions"],["stats","Stats"]];
+  $("#nav").innerHTML=tabs.map(t=>`<button class="${tab===t[0]?"on":""}" data-a="tab" data-t="${t[0]}">${t[1]}</button>`).join("")+(me||coach?'<button data-a="signout">Sign out</button>':isAdmin?'<button data-a="login">Sign in as player</button>':"");
+  const cn=(!isAdmin&&coach)?'<div class="card mut" style="margin-bottom:10px">Signed in as Coach '+esc(coach.name)+'. Ask the owner to give you Editor access (Share menu) to unlock the admin tools.</div>':"";
+  const note=cn+(busy?`<div class="card mut" style="margin-bottom:10px">${esc(busy)}</div>`:"");
+  app.innerHTML=note+({admin:()=>vAdmin("roll"),settings:vSettings,me:vMe,sessions:vSessions,stats:vStats,roster:vRoster,schedule:vSchedule}[tab])();
+}
+
+function vSessions(){
+  if(!sessions.length)return `<div class="card">No sessions yet. ${isAdmin?'Open the <b>Schedule</b> tab to set your practice days. Sessions for the next 6 months are created automatically.':'An admin needs to set up the schedule first.'}</div>`;
+  const t=today();
+  const list=sessions.filter(s=>view==="upcoming"?s.date>=t:s.date<t);
+  if(view==="past")list.reverse();
+  if(!sel||!sessions.find(s=>s.id===sel)){const f=sessions.find(s=>s.date>=t)||sessions[sessions.length-1];sel=f.id}
+  const s=sessions.find(x=>x.id===sel);
+  const left=`<div class="card"><div class="tabs"><button class="btn sm ${view==="upcoming"?"pri":""}" data-a="view" data-v="upcoming">Upcoming</button><button class="btn sm ${view==="past"?"pri":""}" data-a="view" data-v="past">Past</button></div>
+  <div class="list">${list.map(x=>{const c=counts(x);return `<button class="si ${x.id===sel?"on":""} ${x.cancelled?"cx":""}" data-a="sel" data-id="${esc(x.id)}"><span>${esc(fmtD(x.date))}<small>${esc(x.title)} · ${esc(x.time)}</small></span><span class="chip p">${c.P}/${roster.length}</span></button>`}).join("")||'<span class="mut">Nothing here.</span>'}</div></div>`;
+  const c=counts(s);
+  const rows=roster.map(m=>{const v=eff(s,m.id),selfp=!(s.att||{})[m.id]&&v==="P";
+    return `<div class="row"><div class="who"><b>${esc(m.name)}</b><small>${m.discord?"@"+esc(m.discord.replace(/^@/,"")):"No Discord set"}${m.role?" · "+esc(m.role):""}</small></div>
+    <div class="sts">${selfp?'<span class="chip n">self check-in</span>':""}${["P","E","U"].map(k=>`<button class="st ${k.toLowerCase()} ${v===k?"on":""}" ${isAdmin&&!s.cancelled?"":"disabled"} data-a="mark" data-m="${esc(m.id)}" data-s="${k}">${ST[k]}</button>`).join("")}</div></div>`}).join("");
+  const sum=summary&&summary.id===s.id?`<div style="margin-top:12px"><textarea readonly id="sumbox">${esc(summary.text)}</textarea><div class="frm" style="margin-top:6px"><button class="btn pri" data-a="copy">Copy for Discord</button><span id="copied" class="mut"></span></div></div>`:"";
+  const right=`<div class="card"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><div><b style="font-size:17px">${esc(fmtD(s.date))}</b><div class="mut">${esc(s.title)} · ${esc(s.time)}${s.cancelled?" · Cancelled":""}</div></div>
+  <div class="frm">${isAdmin?'<button class="btn sm" data-a="sum">Discord summary</button>':""}${isAdmin&&!s.cancelled?'<button class="btn sm" data-a="fillu">Mark unmarked unexcused</button>':""}${isAdmin?`<button class="btn sm ${s.cancelled?"":"dng"}" data-a="cancel">${s.cancelled?"Restore":"Cancel session"}</button>`:""}</div></div>
+  <div class="sum"><span class="chip p">${c.P} present</span><span class="chip e">${c.E} excused</span><span class="chip u">${c.U} unexcused</span><span class="chip n">${c.N} not marked</span></div>
+  ${checkinBtn(s)}${roster.length?rows:'<p class="mut">Add players in the Roster tab first.</p>'}${sum}</div>`;
+  return `<div class="grid">${left}${right}</div>`;
+}
+
+function vStats(){
+  const t=today();
+  const past=sessions.filter(s=>s.date<=t&&!s.cancelled);
+  if(!roster.length)return '<div class="card">Add players in the Roster tab to see stats.</div>';
+  const rows=roster.map(m=>{
+    let P=0,E=0,U=0;past.forEach(s=>{const v=eff(s,m.id);if(v==="P")P++;else if(v==="E")E++;else if(v==="U")U++});
+    const tot=P+E+U,rate=tot?Math.round(P/tot*100):0;
+    return `<tr><td><b>${esc(m.name)}</b></td><td>${P}</td><td>${E}</td><td>${U}</td><td><div style="display:flex;align-items:center;gap:8px"><div class="bar" style="flex:1"><i style="width:${rate}%"></i></div>${tot?rate+"%":"–"}</div></td></tr>`}).join("");
+  return `<div class="card ovf"><table class="tbl"><thead><tr><th>Player</th><th>Present</th><th>Excused</th><th>Unexcused</th><th>Rate</th></tr></thead><tbody>${rows}</tbody></table><p class="mut" style="margin-bottom:0">Based on ${past.length} sessions so far. Rate is present sessions out of all marked sessions.</p></div>`;
+}
+
+function vRoster(){
+  const add=isAdmin?`<div class="frm"><input id="nm" placeholder="Player name"><input id="dc" placeholder="Discord username"><input id="rl" placeholder="Role (optional)"><button class="btn pri" data-a="addm">Add player</button></div>`:"";
+  const rows=roster.map(m=>`<div class="row"><div class="who"><b>${esc(m.name)}</b><small>${m.discord?"@"+esc(m.discord.replace(/^@/,"")):"No Discord set"}${m.role?" · "+esc(m.role):""}</small></div>${isAdmin&&Object.keys(links).some(k=>links[k]===m.id)?`<button class="btn sm" data-a="rel" data-m="${esc(m.id)}">Release login</button>`:""}${isAdmin?`<button class="btn sm dng" data-a="delm" data-m="${esc(m.id)}">Remove</button>`:""}</div>`).join("");
+  return `<div class="card">${add}${rows||'<span class="mut">No players yet.</span>'}</div>`;
+}
+
+function vSchedule(){
+  const c=config||{days:[1,3,5],time:"19:00",title:"Team Practice"};
+  if(!isAdmin)return `<div class="card">${config?`Sessions run on <b>${c.days.map(d=>DAYS[d]).join(", ")}</b> at <b>${esc(c.time)}</b> (${esc(c.title)}).`:"No schedule set yet."}</div>`;
+  return `<div class="card"><b>Recurring practice schedule</b><div class="days">${DAYS.map((d,i)=>`<label><input type="checkbox" class="dy" value="${i}" ${c.days.includes(i)?"checked":""}>${d}</label>`).join("")}</div>
+  <div class="frm"><input id="tm" type="time" value="${esc(c.time)}"><input id="tt" value="${esc(c.title)}" placeholder="Session title"><button class="btn pri" data-a="savecfg">Save and generate 6 months</button></div>
+  <p class="mut" style="margin-bottom:0">Sessions for the next 6 months are created automatically and extended each time an admin opens this page. Existing sessions are never overwritten, so use Cancel on a session to skip it.</p></div>`;
+}
+
+
+function eff(s,mid){
+  const a=(s.att||{})[mid];if(a)return a;
+  const u=Object.keys(links).find(k=>links[k]===mid);
+  return u&&ci[u]&&ci[u].sessions&&ci[u].sessions[s.id]?"P":null;
+}
+function staffLine(){
+  return staff.length?`<p class="mut">Staff: ${staff.map(x=>esc(x.name)+" ("+esc(x.title||"Admin")+")").join(", ")}</p>`:"";
+}
+function checkinBtn(s){
+  const me=roster.find(m=>m.id===myId);if(!me||s.cancelled)return "";
+  if(s.date!==today())return '<p class="mut">Check-in opens on the day of the session.</p>';
+  const mine=(s.att||{})[me.id];
+  if(mine&&mine!=="P")return `<p>An admin marked you <b>${ST[mine]}</b>.</p>`;
+  const done=eff(s,me.id)==="P";
+  return `<p><button class="btn big ${done?"":"pri"}" data-a="checkin" data-s="${esc(s.id)}">${done?"You are checked in. Tap to undo":"I am here: check in"}</button></p>`;
+}
+function vAdmin(part){
+  const t=today();
+  const cur=sessions.find(x=>x.date===t&&!x.cancelled)||sessions.find(x=>x.date>=t&&!x.cancelled);
+  let top='<p class="mut">No upcoming sessions.</p>';
+  if(cur){
+    const c=counts(cur);
+    const rows=roster.map(m=>{const v=eff(cur,m.id),selfp=!(cur.att||{})[m.id]&&v==="P";
+      return `<div class="row"><div class="who"><b>${esc(m.name)}</b></div><div class="sts">${selfp?'<span class="chip n">self check-in</span>':""}${["P","E","U"].map(k=>`<button class="st ${k.toLowerCase()} ${v===k?"on":""}" data-a="mark" data-sid="${esc(cur.id)}" data-m="${esc(m.id)}" data-s="${k}">${ST[k]}</button>`).join("")}</div></div>`}).join("");
+    top=`<b>${cur.date===t?"Today":"Next session"}: ${esc(fmtD(cur.date))}, ${esc(cur.time)}</b>
+    <div class="sum"><span class="chip p">${c.P} present</span><span class="chip e">${c.E} excused</span><span class="chip u">${c.U} unexcused</span><span class="chip n">${c.N} not marked</span></div>${rows}`;
+  }
+  const staffRows=staff.map(x=>`<div class="row"><div class="who"><b>${esc(x.name)}</b><small>${esc(x.title||"Admin")}</small></div>${Object.keys(slinks).some(u=>slinks[u]===x.id)?`<button class="btn sm" data-a="relc" data-id="${esc(x.id)}">Release login</button>`:""}<button class="btn sm dng" data-a="delstaff" data-id="${esc(x.id)}">Remove</button></div>`).join("");
+  const logins=roster.map(m=>{const u=Object.keys(links).find(k=>links[k]===m.id);
+    return `<div class="row"><b>${esc(m.name)}</b><span class="chip ${u?"p":"n"}">${u?"Signed in":"Not yet"}</span>${u?`<button class="btn sm" data-a="rel" data-m="${esc(m.id)}">Release login</button>`:""}</div>`}).join("");
+  if(part==="roll")return `<div class="card"><h3 style="margin-top:0">${cur?(cur.date===t?"Today's roll call":"Next roll call"):"Roll call"}</h3>${top}</div>`;
+  return `<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0">Staff</h3>${staffRows||'<span class="mut">No staff listed.</span>'}
+  <div class="frm" style="margin-top:10px"><input id="sn" placeholder="Name"><input id="sti" placeholder="Title (Coach, Owner)"><button class="btn pri" data-a="addstaff">Add staff</button></div>
+  <p class="mut" style="margin-bottom:0">This list is shown to players. To give someone real admin powers, share this page with them as an Editor.</p></div>
+  <div class="card"><h3 style="margin-top:0">Player logins</h3>${logins||'<span class="mut">No players yet.</span>'}</div>`;
+}
+
+function vSettings(){
+  return `<h3 style="margin-top:0">Players</h3>${vRoster()}<h3>Practice schedule</h3>${vSchedule()}<h3>Staff and logins</h3>${vAdmin("tools")}`;
+}
+function vLogin(){
+  const taken=m=>Object.keys(links).some(u=>links[u]===m&&u!==uid);
+  const ctaken=id=>Object.keys(slinks).some(u=>slinks[u]===id&&u!==uid);
+  const cbtns=staff.map(x=>`<button class="si" style="width:100%" data-a="claimc" data-id="${esc(x.id)}" ${ctaken(x.id)?"disabled":""}><span><b>${esc(x.name)}</b><small>${esc(x.title||"Coach")}</small></span><span class="mut">${ctaken(x.id)?"Taken":"Sign in"}</span></button>`).join("");
+  const btns=roster.map(m=>`<button class="si" style="width:100%" data-a="claim" data-m="${esc(m.id)}" ${taken(m.id)?"disabled":""}><span><b>${esc(m.name)}</b>${m.role?`<small>${esc(m.role)}</small>`:""}</span><span class="mut">${taken(m.id)?"Taken":"Sign in"}</span></button>`).join("");
+  return `<div class="card" style="max-width:460px;margin:20px auto"><h2 style="margin-top:0">Who are you?</h2><p class="mut">Pick your name. You stay signed in on this account and your other devices until you sign out.</p><div class="list">${btns||'<span class="mut">An admin needs to add players first.</span>'}</div>${staff.length?`<h3>Coaches</h3><div class="list">${cbtns}</div>`:""}${staffLine()}${isAdmin?'<p><button class="btn sm" data-a="back">Back</button></p>':""}</div>`;
+}
+function vMe(){
+  const m=roster.find(x=>x.id===myId);if(!m)return "";
+  const t=today();
+  const past=sessions.filter(s=>s.date<=t&&!s.cancelled);
+  let P=0,E=0,U=0;
+  past.forEach(s=>{const v=eff(s,m.id);if(v==="P")P++;else if(v==="E")E++;else if(v==="U")U++});
+  const tot=P+E+U,rate=tot?Math.round(P/tot*100)+"%":"–";
+  let streak=0;
+  for(let i=past.length-1;i>=0;i--){const v=eff(past[i],m.id);if(v==="P")streak++;else if(v)break}
+  const next=sessions.find(s=>s.date>=t&&!s.cancelled);
+  const cls={P:"p",E:"e",U:"u"};
+  const recent=past.slice(-5).reverse().map(s=>{const v=eff(s,m.id);return `<div class="row"><span>${esc(fmtD(s.date))}<small class="mut"> · ${esc(s.title)}</small></span><span class="chip ${v?cls[v]:"n"}">${v?ST[v]:"Not marked"}</span></div>`}).join("");
+  return `<div class="card"><b style="font-size:18px">Welcome, ${esc(m.name)}</b>${m.role?`<span class="mut"> · ${esc(m.role)}</span>`:""}
+  <div class="sum"><span class="chip p">${P} present</span><span class="chip e">${E} excused</span><span class="chip u">${U} unexcused</span><span class="chip n">Rate ${rate}</span></div>
+  ${next?`<div style="padding:14px;border:1px solid var(--line);border-radius:10px;margin:10px 0"><div class="mut">${next.date===today()?"Today":"Next practice"}</div><b style="font-size:18px">${esc(fmtD(next.date))} · ${esc(next.time)}</b>${checkinBtn(next)}</div>`:'<p class="mut">No upcoming practice.</p>'}
+  ${staffLine()}<b>Recent sessions</b>${recent||'<p class="mut">No past sessions yet.</p>'}</div>`;
+}
+
+document.addEventListener("click",async e=>{
+  const el=e.target.closest("[data-a]");if(!el)return;
+  const a=el.dataset.a,s=sessions.find(x=>x.id===(el.dataset.sid||sel));
+  if(a==="tab"){tab=el.dataset.t;render()}
+  else if(a==="view"){view=el.dataset.v;sel=null;render()}
+  else if(a==="sel"){sel=el.dataset.id;summary=null;render()}
+  else if(a==="mark"&&isAdmin&&s){
+    const att={...(s.att||{})};const m=el.dataset.m,k=el.dataset.s;
+    if(att[m]===k)delete att[m];else att[m]=k;saveSession(s,{att});
+  }
+  else if(a==="cancel"&&isAdmin&&s)saveSession(s,{cancelled:!s.cancelled});
+  else if(a==="sum"&&s){summary={id:s.id,text:summaryText(s)};render()}
+  else if(a==="copy"){
+    const box=$("#sumbox");box.select();let ok=false;
+    try{await navigator.clipboard.writeText(box.value);ok=true}catch(_){try{ok=document.execCommand("copy")}catch(__){}}
+    $("#copied").textContent=ok?"Copied. Paste it into Discord.":"Press Ctrl+C to copy.";
+  }
+  else if(a==="addm"&&isAdmin){
+    const name=$("#nm").value.trim();if(!name)return;
+    const id="m"+Date.now().toString(36);
+    try{await db.collection("roster").doc(id).set({name,discord:$("#dc").value.trim(),role:$("#rl").value.trim()})}catch(_){busy="Could not add player.";render()}
+  }
+  else if(a==="delm"&&isAdmin){
+    try{await db.collection("roster").doc(el.dataset.m).delete()}catch(_){busy="Could not remove player.";render()}
+  }
+  else if(a==="checkin"&&uid){
+    const id=el.dataset.s,ss=sessions.find(x=>x.id===id);
+    if(!ss||ss.date!==today())return;
+    const next={...((ci[uid]&&ci[uid].sessions)||{})};
+    if(next[id])delete next[id];else next[id]=true;
+    try{await db.collection("checkins").doc(uid).set({sessions:next})}catch(_){busy="Could not check in. Try again.";render()}
+  }
+  else if(a==="fillu"&&isAdmin&&s){const att={...(s.att||{})};roster.forEach(m=>{if(!eff(s,m.id))att[m.id]="U"});saveSession(s,{att})}
+  else if(a==="addstaff"&&isAdmin){
+    const name=$("#sn").value.trim();if(!name)return;
+    try{await db.collection("staff").doc("s"+Date.now().toString(36)).set({name,title:$("#sti").value.trim()||"Admin"})}catch(_){busy="Could not add staff.";render()}
+  }
+  else if(a==="delstaff"&&isAdmin){try{await db.collection("staff").doc(el.dataset.id).delete()}catch(_){}}
+  else if(a==="claimc"&&uid){
+    const id=el.dataset.id;
+    if(Object.keys(slinks).some(u=>slinks[u]===id&&u!==uid)){busy="That coach is already linked to another account.";render();return}
+    try{await db.collection("links").doc(uid).set({staffId:id});busy=""}catch(_){busy="Could not sign in. Ask the owner for Contributor access.";render()}
+  }
+  else if(a==="relc"&&isAdmin){const u=Object.keys(slinks).find(k=>slinks[k]===el.dataset.id);if(u){try{await db.collection("links").doc(u).delete()}catch(_){}}}
+  else if(a==="claim"&&uid){
+    const m=el.dataset.m;
+    if(Object.keys(links).some(u=>links[u]===m&&u!==uid)){busy="That player is already linked to another account.";render();return}
+    try{await db.collection("links").doc(uid).set({memberId:m});busy=""}catch(_){busy="Could not sign in. Ask an admin for Contributor access.";render()}
+  }
+  else if(a==="signout"&&uid){try{await db.collection("links").doc(uid).delete()}catch(_){}myId=null;myStaff=null;tab="home";render()}
+  else if(a==="login"){showLogin=true;render()}
+  else if(a==="back"){showLogin=false;render()}
+  else if(a==="rel"&&isAdmin){const u=Object.keys(links).find(k=>links[k]===el.dataset.m);if(u){try{await db.collection("links").doc(u).delete()}catch(_){}}}
+  else if(a==="savecfg"&&isAdmin){
+    const days=[...document.querySelectorAll(".dy:checked")].map(x=>+x.value);
+    if(!days.length){busy="Pick at least one day.";render();return}
+    const cfg={days,time:$("#tm").value||"19:00",title:$("#tt").value.trim()||"Team Practice"};
+    try{await db.doc("config/schedule").set(cfg)}catch(_){busy="Could not save schedule.";render();return}
+    config=cfg;await generate();busy="Schedule saved.";render();
+  }
+});
+</script>
+</body>
+</html>
